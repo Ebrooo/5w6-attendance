@@ -57,6 +57,7 @@ input,select,textarea{font-size:16px}
 .bd.big2{font-size:15px;padding:2px 11px;background:#fff;color:#c2185b;font-weight:bold}
 .fimg{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #fff;background:#fff;box-shadow:0 2px 6px #0003;flex:none}
 .fbox .fimg{width:76px;height:76px;border-width:3px}.fav{width:36px;height:36px}
+a.b{display:inline-block;text-decoration:none;background:var(--g);color:#fff;border-radius:20px;padding:9px 14px;font-size:14px;font-family:inherit;cursor:pointer}a.b.s{padding:5px 9px;font-size:12px}
 </style></head><body>
 <div id="login"><div class="mbox"><div id="lg" class="logoTxt">⛪</div><h2>خدمة 5 و 6 أولاد</h2><div>كنيسة مارمينا بشبرا</div>
 <input id="u" placeholder="اسم المستخدم"><input id="pw" type="password" placeholder="كلمة المرور">
@@ -131,23 +132,27 @@ function logout(){fx&&fx.signOut(fx.auth)}
 $('pw').addEventListener('keydown',e=>{if(e.key=='Enter')doLogin()});
 // ---- end Firebase
 // ---- قص الصور
-let cr=null;
-function cropImg(file,cb){if(!file)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const S=300,min=Math.max(S/im.width,S/im.height);cr={im,S,min,s:min,cx:S/2,cy:S/2,cb};
- $('m5b').innerHTML=`<h3>قص الصورة</h3><p style="margin:0 0 8px;font-size:13px">اسحب الصورة لتحريكها، وحرّك الشريط للتكبير. الدايرة هي اللي هتظهر.</p><canvas id="crc" width="300" height="300" style="width:100%;max-width:300px;touch-action:none;border-radius:12px;background:#ddd;display:block;margin:auto;cursor:grab"></canvas><input type="range" id="crz" min="1" max="4" step="0.01" value="1" style="width:100%;margin:12px 0" oninput="cropZoom(this.value)"><div class="row"><button class="b g" onclick="cropDone()">✂️ قص وحفظ</button><button class="b a" onclick="cropSkip()">الصورة كاملة</button><button class="b" onclick="cropCancel()">إلغاء</button></div>`;
- $('m5').classList.add('on');cropBind();cropDraw()};im.onerror=()=>say('الملف ده مش صورة');im.src=r.result};r.readAsDataURL(file)}
-function cropClamp(){const c=cr,w=c.im.width*c.s,h=c.im.height*c.s;c.cx=Math.min(w/2,Math.max(c.S-w/2,c.cx));c.cy=Math.min(h/2,Math.max(c.S-h/2,c.cy))}
-function cropDraw(){const c=cr,x=$('crc').getContext('2d');cropClamp();x.fillStyle='#fff';x.fillRect(0,0,c.S,c.S);const w=c.im.width*c.s,h=c.im.height*c.s;x.drawImage(c.im,c.cx-w/2,c.cy-h/2,w,h);
- x.fillStyle='rgba(0,0,0,.5)';x.beginPath();x.rect(0,0,c.S,c.S);x.arc(c.S/2,c.S/2,c.S/2-4,0,Math.PI*2,true);x.fill('evenodd');x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(c.S/2,c.S/2,c.S/2-4,0,Math.PI*2);x.stroke()}
-function cropZoom(v){const c=cr,o=c.s;c.s=c.min*parseFloat(v);const k=c.s/o;c.cx=c.S/2+(c.cx-c.S/2)*k;c.cy=c.S/2+(c.cy-c.S/2)*k;cropDraw()}
+let cr=null;const CR_FAM={ar:1,circle:true,ow:240,oh:240},CR_KID={ar:.85,circle:false,ow:340,oh:400};
+function cropImg(file,cb,o){if(!file)return;o=o||CR_FAM;
+ const go=src=>{const im=new Image();im.onload=()=>{const H=300,W=Math.round(H*o.ar),min=Math.max(W/im.width,H/im.height);cr={im,W,H,min,s:min,cx:W/2,cy:H/2,cb,circle:o.circle,ow:o.ow,oh:o.oh};
+  $('m5b').innerHTML=`<h3>قص الصورة</h3><p style="margin:0 0 8px;font-size:13px">اسحب الصورة لتحريكها، وحرّك الشريط للتكبير.${o.circle?' الدايرة هي اللي هتظهر.':''}</p><canvas id="crc" width="${W}" height="${H}" style="width:100%;max-width:${W}px;touch-action:none;border-radius:12px;background:#ddd;display:block;margin:auto;cursor:grab"></canvas><input type="range" id="crz" min="1" max="4" step="0.01" value="1" style="width:100%;margin:12px 0" oninput="cropZoom(this.value)"><div class="row"><button class="b g" onclick="cropDone()">✂️ قص وحفظ</button><button class="b a" onclick="cropSkip()">الصورة كاملة</button><button class="b" onclick="cropCancel()">إلغاء</button></div>`;
+  $('m5').classList.add('on');cropBind();cropDraw()};im.onerror=()=>say('الملف ده مش صورة');im.src=src};
+ if(typeof file=='string')go(file);else{const r=new FileReader();r.onload=()=>go(r.result);r.readAsDataURL(file)}}
+function cropClamp(){const c=cr,w=c.im.width*c.s,h=c.im.height*c.s;c.cx=Math.min(w/2,Math.max(c.W-w/2,c.cx));c.cy=Math.min(h/2,Math.max(c.H-h/2,c.cy))}
+function cropDraw(){const c=cr,x=$('crc').getContext('2d');cropClamp();x.fillStyle='#fff';x.fillRect(0,0,c.W,c.H);const w=c.im.width*c.s,h=c.im.height*c.s;x.drawImage(c.im,c.cx-w/2,c.cy-h/2,w,h);
+ if(c.circle){x.fillStyle='rgba(0,0,0,.5)';x.beginPath();x.rect(0,0,c.W,c.H);x.arc(c.W/2,c.H/2,c.W/2-4,0,Math.PI*2,true);x.fill('evenodd');x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(c.W/2,c.H/2,c.W/2-4,0,Math.PI*2);x.stroke()}
+ else{x.strokeStyle='rgba(255,255,255,.9)';x.lineWidth=2;x.strokeRect(1,1,c.W-2,c.H-2)}}
+function cropZoom(v){const c=cr,o=c.s;c.s=c.min*parseFloat(v);const k=c.s/o;c.cx=c.W/2+(c.cx-c.W/2)*k;c.cy=c.H/2+(c.cy-c.H/2)*k;cropDraw()}
 function cropBind(){const cv=$('crc');let dr=null;cv.onpointerdown=e=>{dr={x:e.clientX,y:e.clientY,cx:cr.cx,cy:cr.cy};cv.setPointerCapture(e.pointerId)};
- cv.onpointermove=e=>{if(!dr)return;const k=cr.S/cv.getBoundingClientRect().width;cr.cx=dr.cx+(e.clientX-dr.x)*k;cr.cy=dr.cy+(e.clientY-dr.y)*k;cropDraw()};
+ cv.onpointermove=e=>{if(!dr)return;const k=cr.W/cv.getBoundingClientRect().width;cr.cx=dr.cx+(e.clientX-dr.x)*k;cr.cy=dr.cy+(e.clientY-dr.y)*k;cropDraw()};
  cv.onpointerup=cv.onpointercancel=()=>{dr=null};
  cv.onwheel=e=>{e.preventDefault();const z=$('crz');z.value=Math.min(4,Math.max(1,+z.value+(e.deltaY<0?.1:-.1)));cropZoom(z.value)}}
-function cropOut(f){const o=document.createElement('canvas');o.width=o.height=240;const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,240,240);f(x);return o.toDataURL('image/jpeg',.85)}
-function cropDone(){const c=cr,k=240/c.S,w=c.im.width*c.s*k,h=c.im.height*c.s*k;cropClose(cropOut(x=>x.drawImage(c.im,c.cx*k-w/2,c.cy*k-h/2,w,h)))}
-function cropSkip(){const c=cr,k=Math.min(240/c.im.width,240/c.im.height),w=c.im.width*k,h=c.im.height*k;cropClose(cropOut(x=>x.drawImage(c.im,120-w/2,120-h/2,w,h)))}
+function cropOut(f){const c=cr,o=document.createElement('canvas');o.width=c.ow;o.height=c.oh;const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.ow,c.oh);f(x);return o.toDataURL('image/jpeg',.85)}
+function cropDone(){const c=cr,k=c.ow/c.W,w=c.im.width*c.s*k,h=c.im.height*c.s*k;cropClose(cropOut(x=>x.drawImage(c.im,c.cx*k-w/2,c.cy*k-h/2,w,h)))}
+function cropSkip(){const c=cr,k=Math.min(c.ow/c.im.width,c.oh/c.im.height),w=c.im.width*k,h=c.im.height*k;cropClose(cropOut(x=>x.drawImage(c.im,c.ow/2-w/2,c.oh/2-h/2,w,h)))}
 function cropClose(d){$('m5').classList.remove('on');const f=cr.cb;cr=null;f(d)}
 function cropCancel(){$('m5').classList.remove('on');cr=null}
+const tel=p=>String(p||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g,'');
 function applyLogo(){const L=db.logo||LOGO;$('hl').innerHTML=`<img src="${L}">`;$('lg').innerHTML=`<img src="${L}" style="height:140px;border-radius:50%">`}
 function img(file,max,cb){const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.8))};i.onerror=()=>cb('');i.src=r.result};r.readAsDataURL(file)}
 function setLogo(e){img(e.files[0],300,d=>{db.logo=d;save();applyLogo()})}
@@ -194,7 +199,7 @@ function vKids(){return`<div class="card"><div class="row"><b>إضافة ولد:
 <div class="row"><button class="b a" onclick="tpl()">⬇️ تحميل قالب Excel</button><button class="b a" onclick="$('xf').click()">⬆️ رفع Excel</button><input type="file" id="xf" accept=".xlsx,.xls" hidden onchange="upXls(this)"><button class="b" onclick="$('phbulk').click()">🖼️ رفع صور كتير مرة واحدة (باسم الملف)</button><input type="file" id="phbulk" accept="image/*" multiple hidden onchange="bulkPhoto(this)">
 <button class="b" onclick="$('qrbulk').click()">📷 رفع QR كثير مرة واحدة (باسم الملف)</button></div></div>
 ${kfam?`<div class="card">${famBack('kfam',famName(kfam))}<span class="pill" id="kc"></span></div><div class="row">${srch()}</div><div id="lst">${kidRows()}</div></div>`:famBoxes('kids')}`}
-function kidRows(){const l=db.kids.filter(k=>k.name.includes(q.trim())&&(!kfam||inFam(k,kfam)));setTimeout(()=>{if($('kc'))$('kc').textContent='العدد: '+l.length},0);return`<table class="kt"><tr><th>مسلسل</th><th>صورة</th><th>الاسم</th><th>تليفون</th><th>QR</th><th></th></tr>${l.map((k,i)=>`<tr><td>${i+1}</td><td><img class="ph" src="${k.photo||''}"></td><td>${esc(k.name)}</td><td>${esc(k.phone)}</td><td>${k.qr?'✅':'—'}</td><td><button class="b s" onclick="openKid('${k.id}')">فتح الحساب</button></td></tr>`).join('')}</table>`}
+function kidRows(){const l=db.kids.filter(k=>k.name.includes(q.trim())&&(!kfam||inFam(k,kfam)));setTimeout(()=>{if($('kc'))$('kc').textContent='العدد: '+l.length},0);return`<table class="kt"><tr><th>مسلسل</th><th>صورة</th><th>الاسم</th><th>تليفون</th><th>QR</th><th></th></tr>${l.map((k,i)=>`<tr><td>${i+1}</td><td><img class="ph" src="${k.photo||''}"></td><td>${esc(k.name)}</td><td>${esc(k.phone)}</td><td>${k.qr?'✅':'—'}</td><td><button class="b s" onclick="openKid('${k.id}')">فتح الحساب</button>${tel(k.phone)?` <a class="b s" href="tel:${tel(k.phone)}">📞</a>`:''}</td></tr>`).join('')}</table>`}
 function addKid(){const n=$('nn').value.trim();if(!n)return;db.kids.push({id:uid(),name:n,phone:$('np').value,fam:$('nf').value,photo:'',qr:'',ord:Date.now()});save();render()}
 function tpl(){const w=XLSX.utils.aoa_to_sheet([['مسلسل','اسم الولد','رقم التليفون','اسم الاسرة'],[1,'مثال',' ',db.fam[0]||'']]);w['!dataValidation']=[];const b=XLSX.utils.book_new();XLSX.utils.book_append_sheet(b,w,'كشوفات');XLSX.writeFile(b,'قالب_كشوفات_الأولاد.xlsx')}
 function upXls(e){const r=new FileReader();r.onload=()=>{const w=XLSX.read(r.result,{type:'array'}),rows=XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]],{header:1}).slice(1);let n=0;rows.forEach(x=>{if(!x[1])return;const f=String(x[3]||'').trim();if(f&&!db.fam.includes(f))db.fam.push(f);db.kids.push({id:uid(),name:String(x[1]).trim(),phone:String(x[2]||'').trim(),fam:f||db.fam[0],photo:'',qr:'',ord:Date.now()+n});n++});save();render();toast('تمت إضافة '+n+' ولد')};r.readAsArrayBuffer(e.files[0])}
@@ -206,8 +211,9 @@ save();render();say('تم ربط '+ok+' صورة'+(fail.length?'\nلم يتم ر
 function bulkQR(e){let ok=0,fail=[],left=e.files.length;[...e.files].forEach(f=>{const k=findKid(f.name);
 decodeQR(f,t=>{if(k&&t){k.qr=t;ok++}else fail.push(f.name);if(!--left){save();render();say('تم ربط '+ok+' QR'+(fail.length?'\nلم يتم ربط:\n'+fail.join('\n'):''))}})});e.value=''}
 function openKid(id){const k=kid(id),vs=db.vis.filter(v=>v.kid==id).length,p=pct(k);
-$('mb').innerHTML=`<img class="big" src="${k.photo||''}"><div class="row" style="justify-content:center;margin-top:8px"><button class="b s" onclick="$('pf').click()">📷 صورة</button>${k.photo?`<button class="b s r" onclick="kid('${id}').photo='';save();openKid('${id}');render()">حذف الصورة</button>`:''}<input type="file" id="pf" accept="image/*" hidden onchange="img(this.files[0],480,d=>{kid('${id}').photo=d;save();openKid('${id}');render()})"></div>
-<div class="row"><input id="en" value="${esc(k.name)}"><input id="ep" value="${esc(k.phone)}">${famSel(k.fam,'ef')}</div>
+$('mb').innerHTML=`<img class="big" src="${k.photo||''}"><div class="row" style="justify-content:center;margin-top:8px"><button class="b s" onclick="$('pf').click()">📷 ${k.photo?'تغيير الصورة':'رفع صورة'}</button>${k.photo?`<button class="b s a" onclick="cropImg(kid('${id}').photo,d=>{kid('${id}').photo=d;save();openKid('${id}');render()},CR_KID)">✂️ قص الصورة</button><button class="b s r" onclick="kid('${id}').photo='';save();openKid('${id}');render()">حذف الصورة</button>`:''}<input type="file" id="pf" accept="image/*" hidden onchange="const f=this.files[0];this.value='';cropImg(f,d=>{kid('${id}').photo=d;save();openKid('${id}');render()},CR_KID)"></div>
+<div class="row"><input id="en" value="${esc(k.name)}"><input id="ep" value="${esc(k.phone)}" oninput="const t=tel(this.value),a=$('callb');a.href='tel:'+t;a.style.display=t?'inline-block':'none'">${famSel(k.fam,'ef')}</div>
+<div class="row"><a id="callb" class="b" href="tel:${tel(k.phone)}" style="${tel(k.phone)?'':'display:none'}">📞 اتصال بالولد</a></div>
 <p>نسبة الحضور: <b class="${weak(k)?'weak':''}">${p==null?'—':p+'%'}</b> ${weak(k)?'<span class="weak">حضور ضعيف – محتاج متابعة</span>':''}<br>عدد الافتقادات: <b>${vs}</b></p>
 <div class="card" style="background:#f1fbfc"><b>QR الحضور:</b> ${k.qr?'<span style="color:var(--g)">مرتبط ✅</span>':'<span class="weak">غير مرتبط</span>'}<div class="row"><button class="b s a" onclick="$('qf').click()">${k.qr?'استبدال':'رفع'} صورة الـ QR</button>${k.qr?`<button class="b s r" onclick="kid('${id}').qr='';save();openKid('${id}');render()">إلغاء الربط</button>`:''}</div><input type="file" id="qf" accept="image/*" hidden onchange="decodeQR(this.files[0],t=>{if(!t)return say('مش قادر أقرأ الـ QR من الصورة');kid('${id}').qr=t;save();openKid('${id}');render();toast('تم ربط الـ QR')})"></div>
 <div class="row"><button class="b g" onclick="saveKid('${id}')">حفظ</button><button class="b r" onclick="askOk('حذف الولد؟',()=>{db.kids=db.kids.filter(x=>x.id!='${id}');save();$('m1').classList.remove('on');render()})">حذف</button><button class="b" onclick="$('m1').classList.remove('on')">إغلاق</button></div>`;$('m1').classList.add('on')}
