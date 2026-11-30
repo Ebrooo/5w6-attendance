@@ -83,7 +83,8 @@ const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=
 let db={fam:['الأسرة الأولى','الأسرة الثانية'],kids:[],att:{},notes:{},vis:[],dis:[],seen:(()=>{try{return JSON.parse(localStorage.s56seen||'[]')}catch(e){return[]}})(),logo:'',kn:{},pin:'',famImg:{}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 db.kn=db.kn||{};
-let tab='kids',q='',adate=new Date().toISOString().slice(0,10);
+let tab='kids',q='',adate=todayStr();
+function todayStr(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const TABS=[['kids','كشوفات الأولاد'],['fam','الأسر'],['att','تسجيل الحضور'],['rep','تقرير الحضور'],['vis','الافتقاد'],['not','الإشعارات']];
 function toast(t,c){const e=$('toast');e.textContent=t;e.style.background=c||'';e.style.display='block';clearTimeout(e.t);e.t=setTimeout(()=>e.style.display='none',2200)}
 // ---- Firebase sync
@@ -107,6 +108,10 @@ function save(){
  Object.entries(db.kn).forEach(([d,m])=>{const up={};Object.entries(m).forEach(([id,t])=>{const key=d+'|'+id;if(shadow.kn[key]!==t){shadow.kn[key]=t;up[id]=t}});
   Object.keys(shadow.kn).forEach(key=>{if(key.startsWith(d+'|')){const id=key.slice(d.length+1);if(m[id]===undefined){delete shadow.kn[key];up[id]=fx.deleteField()}}});
   if(Object.keys(up).length)put(fx.setDoc(fdoc('kn',d),up,{merge:true}))});
+ const dset=m=>new Set(Object.keys(m).map(k=>k.split('|')[0]));
+ dset(shadow.att).forEach(d=>{if(!db.att[d]){Object.keys(shadow.att).forEach(k=>{if(k.startsWith(d+'|'))delete shadow.att[k]});put(fx.deleteDoc(fdoc('att',d)))}});
+ dset(shadow.kn).forEach(d=>{if(!db.kn[d]){Object.keys(shadow.kn).forEach(k=>{if(k.startsWith(d+'|'))delete shadow.kn[k]});put(fx.deleteDoc(fdoc('kn',d)))}});
+ Object.keys(shadow.notes).forEach(d=>{if(!db.notes[d]){delete shadow.notes[d];put(fx.deleteDoc(fdoc('notes',d)))}});
  const vids=new Set();
  db.vis.forEach(v=>{vids.add(v.id);const o=visData(v),t=JSON.stringify(o);if(shadow.vis[v.id]!==t){shadow.vis[v.id]=t;put(fx.setDoc(fdoc('vis',v.id),o))}});
  Object.keys(shadow.vis).forEach(id=>{if(!vids.has(id)){delete shadow.vis[id];put(fx.deleteDoc(fdoc('vis',id)))}});
@@ -161,6 +166,18 @@ const callLink=(p,c)=>tel(p)?`<a class="cl" href="tel:${tel(p)}" title="اتصا
 const phoneLines=k=>[['الولد',k.phone],['الأب',k.phoneDad],['الأم',k.phoneMom]].filter(x=>x[1]).map(([l,p])=>`<div style="white-space:nowrap"><small class="pl">${l}</small> ${esc(p)} ${callLink(p)}</div>`).join('');
 const phRow=(i,l,v)=>`<div class="row"><b style="min-width:64px">${l}</b><span style="display:inline-flex;align-items:center;gap:6px;flex:1 1 150px"><input id="${i}" value="${esc(v)}" inputmode="tel" style="flex:1;min-width:0" oninput="const t=tel(this.value),a=$('${i}c');a.href='tel:'+t;a.style.display=t?'inline-block':'none'"><a id="${i}c" class="cl" href="tel:${tel(v)}" title="اتصال" style="${tel(v)?'':'display:none'}"><img class="cico big3" src="${CALL}"></a></span></div>`;
 const tel=p=>String(p||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g,'');
+// ---- نوافذ وأدوات إضافية
+function goTab(k){tab=k;q='';afam=nfam=kfam=rfm=vfam='';render();if(k=='att'||k=='vis')askDate()}
+function askDate(){dlg(`<h3>📅 اختار التاريخ</h3><input type="date" id="dpd" value="${adate}" style="width:100%;font-size:18px;text-align:center"><div class="row" style="margin-top:12px"><button class="b g" onclick="pickDate()">تأكيد</button><button class="b a" onclick="$('dpd').value=todayStr()">النهارده</button><button class="b" onclick="dlgClose(false)">إلغاء</button></div>`,null)}
+function pickDate(){const v=$('dpd').value;if(!v)return;adate=v;cm=null;$('m3').classList.remove('on');render()}
+function delDay(d){askOk('مسح حضور يوم '+d+' كامل؟ (هيتمسح الحضور وملاحظات الأولاد وملاحظة اليوم)',()=>{delete db.att[d];delete db.kn[d];delete db.notes[d];save();render();toast('تم مسح حضور اليوم')})}
+function clearNots(fam){const l=notifs().filter(x=>!fam||nOf(x,fam));if(!l.length)return say('لا توجد إشعارات');askOk(fam?'مسح كل إشعارات هذه الأسرة ('+l.length+')؟':'مسح كل الإشعارات ('+l.length+')؟',()=>{l.forEach(x=>db.dis.push(x.key));save();render()})}
+function resetBadge(){db.seen=notifs().map(x=>x.key);save();render();toast('تم تصفير العدّاد')}
+let leaving=false;
+history.replaceState({s:0},'');history.pushState({s:1},'');
+window.addEventListener('popstate',()=>{if(leaving)return;dlg(`<h3>هل تريد الخروج الآن؟</h3><div class="row"><button class="b r" onclick="exitYes()">نعم</button><button class="b g" onclick="exitNo()">لا</button></div>`,null)});
+function exitNo(){$('m3').classList.remove('on');history.pushState({s:1},'')}
+function exitYes(){leaving=true;$('m3').classList.remove('on');history.back();setTimeout(()=>{try{window.close()}catch(e){}},400)}
 function applyLogo(){const L=db.logo||LOGO;$('hl').innerHTML=`<img src="${L}">`;$('lg').innerHTML=`<img src="${L}" style="height:140px;border-radius:50%">`}
 function img(file,max,cb){const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.8))};i.onerror=()=>cb('');i.src=r.result};r.readAsDataURL(file)}
 function setLogo(e){img(e.files[0],300,d=>{db.logo=d;save();applyLogo()})}
@@ -179,8 +196,8 @@ function weak(k){const d=dates();if(!d.length)return false;const l=d.slice(-2);r
 function notifs(){const n=[];db.kids.filter(weak).forEach(k=>n.push({fam:k.fam,key:'w'+k.id+dates().length,t:`⚠️ ${k.name}: حضور ضعيف – محتاج متابعة`}));
 Object.entries(db.notes).forEach(([d,v])=>v.notify&&v.text&&n.push({fam:'*',key:'a'+d+v.text,t:`📝 ملاحظة حضور ${d}: ${v.text}`}));
 db.vis.forEach(v=>v.notify&&v.note&&n.push({fam:kid(v.kid)?.fam||'',key:'v'+v.id,t:`🏠 افتقاد ${kid(v.kid)?.name||''} (${v.date}): ${v.note}`}));return n.filter(x=>!db.dis.includes(x.key))}
-function render(){const bad=f=>f&&f!='?'&&f!='*'&&!db.fam.includes(f);if(bad(afam))afam='';if(bad(nfam))nfam='';if(bad(kfam))kfam='';if(bad(rfm))rfm='';if(bad(vfam))vfam='';const nt=notifs().length;
-$('nav').innerHTML=TABS.map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';q='';afam=nfam=kfam=rfm=vfam='';render()">${l}${k=='not'&&nt?`<span class="bd">${nt}</span>`:''}</button>`).join('');
+function render(){const bad=f=>f&&f!='?'&&f!='*'&&!db.fam.includes(f);if(bad(afam))afam='';if(bad(nfam))nfam='';if(bad(kfam))kfam='';if(bad(rfm))rfm='';if(bad(vfam))vfam='';const nt=notifs().filter(x=>!db.seen.includes(x.key)).length;
+$('nav').innerHTML=TABS.map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="goTab('${k}')">${l}${k=='not'&&nt?`<span class="bd">${nt}</span>`:''}</button>`).join('');
 $('main').innerHTML=({kids:vKids,fam:vFam,att:vAtt,rep:vRep,vis:vVis,not:vNot})[tab]();applyLogo()}
 const inFam=(k,f)=>f=='?'?!db.fam.includes(k.fam):k.fam==f;
 const nOf=(x,f)=>f=='*'?x.fam==='*':f=='?'?(x.fam!=='*'&&!db.fam.includes(x.fam)):x.fam===f;
@@ -237,7 +254,7 @@ function delF(i){askOk('حذف الأسرة؟ (الأولاد هيفضلوا ب�
 
 function vRep(){if(!rd)rd=adate;const a=db.att[rd]||{},kn=(db.kn[rd]||{}),pr=db.kids.filter(k=>a[k.id]&&(!rfm||inFam(k,rfm)));
 return`<div class="card"><b>📅 كالندر الحضور</b><p style="margin:4px 0 10px;font-size:13px">اضغط على أي يوم، وبعدين اختار الأسرة لعرض الأولاد اللي اتسجل حضورهم.</p>${calHtml()}</div>
-<div class="card"><div class="row" style="justify-content:space-between"><b>حضور يوم ${rd}</b><span class="pill">${db.att[rd]?'إجمالي الحاضرين: '+db.kids.filter(k=>a[k.id]).length+' من '+db.kids.length:'لا يوجد حضور مسجل'}</span></div>${rfm?`${famBack('rfm',famName(rfm))}<span class="pill">حاضر ${pr.length} من ${db.kids.filter(k=>inFam(k,rfm)).length}</span></div>
+<div class="card"><div class="row" style="justify-content:space-between"><b>حضور يوم ${rd}</b>${db.att[rd]?`<button class="b s r" onclick="delDay(rd)">🗑️ مسح حضور اليوم</button>`:''}<span class="pill">${db.att[rd]?'إجمالي الحاضرين: '+db.kids.filter(k=>a[k.id]).length+' من '+db.kids.length:'لا يوجد حضور مسجل'}</span></div>${rfm?`${famBack('rfm',famName(rfm))}<span class="pill">حاضر ${pr.length} من ${db.kids.filter(k=>inFam(k,rfm)).length}</span></div>
 ${pr.map((k,i)=>`<div class="kid"><span>${i+1}</span><img class="ph" src="${k.photo||''}"><label>${esc(k.name)}${kn[k.id]?`<div class="pill" style="display:block;margin-top:4px;white-space:pre-line">📝 ${esc(kn[k.id])}</div>`:''}</label></div>`).join('')||'لا يوجد حضور'}
 <div class="row" style="margin-top:10px"><button class="b" onclick="adate=rd;tab='att';afam=rfm;render();scrollTo(0,0)">✏️ فتح اليوم للتعديل في تسجيل الحضور</button></div>`:''}</div>${rfm?'':famBoxes('rep')}
 <div class="card"><b>⬇️ تقرير حضور (Excel)</b><div class="row">من <input type="date" id="rf" value="${rdf}" onchange="rdf=this.value"> إلى <input type="date" id="rt" value="${rdt}" onchange="rdt=this.value"><select id="rfam" onchange="rfx=this.value">${famOpts(rfx)}</select><button class="b a" onclick="attRep()">⬇️ تحميل</button></div></div>`}
@@ -245,13 +262,13 @@ ${pr.map((k,i)=>`<div class="kid"><span>${i+1}</span><img class="ph" src="${k.ph
 let cm=null,rd='',afam='',nfam='',kfam='',rfm='',vfam='',rfx='',rdf='',rdt='',pfi='',pfn='';
 const famOpts=v=>`<option value="">كل الأسر</option>${db.fam.map(f=>`<option ${f==v?'selected':''}>${esc(f)}</option>`).join('')}`;const pad=n=>String(n).padStart(2,'0');
 function calHtml(){const sel=rd;if(!cm){const d=new Date(sel+'T00:00:00');cm={y:d.getFullYear(),m:d.getMonth()}}
-const first=new Date(cm.y,cm.m,1),off=(first.getDay()+1)%7,nd=new Date(cm.y,cm.m+1,0).getDate(),today=new Date().toISOString().slice(0,10);
+const first=new Date(cm.y,cm.m,1),off=(first.getDay()+1)%7,nd=new Date(cm.y,cm.m+1,0).getDate(),today=todayStr();
 let h=['السبت','الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'].map((x,i)=>`<div class="h${i==6?' fri':''}">${x}</div>`).join('')+'<div class="e"></div>'.repeat(off);
 for(let d=1;d<=nd;d++){const ds=cm.y+'-'+pad(cm.m+1)+'-'+pad(d),rec=db.att[ds]&&Object.keys(db.att[ds]).length;h+=`<button class="${rec?'rec':''} ${new Date(cm.y,cm.m,d).getDay()==5?'fri':''} ${ds==today?'td':''} ${ds==sel?'sel':''}" onclick="rd='${ds}';render()">${d}</button>`}
 return`<div class="row" style="justify-content:space-between"><button class="b s" onclick="calGo(-1)">▶ السابق</button><b>${first.toLocaleDateString('ar-EG',{month:'long',year:'numeric'})}</b><button class="b s" onclick="calGo(1)">التالي ◀</button></div><div class="cal">${h}</div><div style="margin-top:8px;font-size:12px"><span class="pill" style="background:#d9f2e3;color:#14602f"><b>غامق</b> = متسجل فيه حضور</span> <span class="pill">الإطار البرتقالي = النهاردة</span> <span class="pill" style="background:#ffe3a3">الجمعة</span></div>`}
 function calGo(n){cm.m+=n;if(cm.m>11){cm.m=0;cm.y++}if(cm.m<0){cm.m=11;cm.y--}render()}
 // ---- الحضور
-function vAtt(){const nt=db.notes[adate]||{};return`<div class="card"><div class="row"><b>التاريخ:</b><input type="date" value="${adate}" onchange="adate=this.value;cm=null;render()"><button class="b g" onclick="startScan()">📷 تسجيل بسكان QR</button></div>
+function vAtt(){const nt=db.notes[adate]||{};return`<div class="card"><div class="row"><b>التاريخ:</b><input type="date" value="${adate}" onchange="adate=this.value;cm=null;render()"><button class="b g" onclick="startScan()">📷 تسجيل بسكان QR</button>${db.att[adate]?`<button class="b r" onclick="delDay(adate)">🗑️ مسح حضور اليوم</button>`:''}</div>
 <div class="row"><textarea id="an" rows="2" style="flex:1" placeholder="ملاحظات اليوم">${esc(nt.text)}</textarea><label><input type="checkbox" id="anc" ${nt.notify?'checked':''}> إظهار في الإشعارات</label><button class="b s" onclick="db.notes[adate]={text:an.value,notify:anc.checked};save();toast('تم الحفظ');render()">حفظ الملاحظة</button></div></div>
 ${afam?`<div class="card">${famBack('afam',famName(afam))}<span class="pill" id="cnt"></span></div><div class="row">${srch()}</div><div id="lst">${attRows()}</div></div>`:famBoxes('att')}`}
 function attRows(){const a=db.att[adate]||{},l=db.kids.filter(k=>k.name.includes(q.trim())&&(!afam||inFam(k,afam)));setTimeout(()=>{const fk=db.kids.filter(k=>!afam||inFam(k,afam));if($('cnt'))$('cnt').textContent='حاضر: '+fk.filter(k=>a[k.id]).length+' / '+fk.length},0);
@@ -273,7 +290,7 @@ requestAnimationFrame(tick)}
 function stopScan(){scanning=false;stream&&stream.getTracks().forEach(t=>t.stop());$('m2').classList.remove('on');render()}
 function beep(f){try{const a=new AudioContext(),o=a.createOscillator();o.frequency.value=f;o.connect(a.destination);o.start();setTimeout(()=>o.stop(),150)}catch(e){}}
 // ---- الافتقاد
-function vVis(){if(!vfam)return famBoxes('vis');const ks=db.kids.filter(k=>inFam(k,vfam)),opts=ks.map(k=>`<option value="${k.id}">${esc(k.name)}</option>`).join('');
+function vVis(){if(!vfam)return`<div class="card"><div class="row"><b>📅 تاريخ الافتقاد:</b><b class="fm">${adate}</b><button class="b s a" onclick="askDate()">تغيير التاريخ</button></div></div>`+famBoxes('vis');const ks=db.kids.filter(k=>inFam(k,vfam)),opts=ks.map(k=>`<option value="${k.id}">${esc(k.name)}</option>`).join('');
 return`<div class="card">${famBack('vfam',famName(vfam))}<span class="pill">${ks.length} ولد</span></div></div>
 <div class="card"><div class="row"><b>تسجيل افتقاد:</b><select id="vk">${opts}</select><input type="date" id="vd" value="${adate}"><select id="vt"><option>تليفون</option><option>زيارة</option><option>شات</option><option>خدمة فردية</option></select></div>
 <div class="row"><textarea id="vn" rows="2" style="flex:1" placeholder="ملاحظات"></textarea><label><input type="checkbox" id="vc"> إظهار في الإشعارات</label><button class="b g" onclick="addVis()">تسجيل</button></div></div>
@@ -293,9 +310,9 @@ function pinChg(){dlg(`<h3>تغيير الـ PIN</h3>${pinIn('po','PIN القد�
 function pinSave(){const o=$('po').value,n=$('pw1').value,c=$('pw2').value,e=m=>$('pe').textContent=m;if(o!==curPin())return e('PIN القديم غير صحيح');if(!/^\d{4,8}$/.test(n))return e('الـ PIN لازم يكون من 4 إلى 8 أرقام');if(n!==c)return e('التأكيد مش مطابق');db.pin=n;save();$('m3').classList.remove('on');toast('تم تغيير الـ PIN ✅')}
 // ---- الإشعارات
 function delN(i){const x=notifs()[i];if(!x)return;askOk('حذف الإشعار؟',()=>{db.dis.push(x.key);save();render()})}
-function vNot(){const n=notifs();if(!nfam)return`<div class="card"><b>إجمالي الإشعارات: <span class="bd" style="font-size:15px">${n.length}</span></b><p style="margin:4px 0 0;font-size:13px">اختار أسرتك لعرض إشعاراتها.</p></div>`+famBoxes('not');
+function vNot(){const n=notifs(),nw=n.filter(x=>!db.seen.includes(x.key)).length;if(!nfam)return`<div class="card"><div class="row" style="justify-content:space-between"><b>إجمالي الإشعارات: <span class="bd" style="font-size:15px">${n.length}</span></b><span class="pill">الجديد (العدّاد): ${nw}</span></div><div class="row"><button class="b a s" onclick="resetBadge()">🔄 تصفير العدّاد</button><button class="b r s" onclick="clearNots()">🗑️ مسح كل الإشعارات</button></div><p style="margin:4px 0 0;font-size:13px">اختار أسرتك لعرض إشعاراتها.</p></div>`+famBoxes('not');
  const l=n.map((x,i)=>({x,i})).filter(o=>nOf(o.x,nfam));
- return`<div class="card">${famBack('nfam',famName(nfam))}<span class="pill">${l.length} إشعار</span></div>${l.map(o=>`<div class="kid"><label>${esc(o.x.t)}</label><button class="b s r" onclick="delN(${o.i})">حذف</button></div>`).join('')||'لا توجد إشعارات'}</div>`}
+ return`<div class="card">${famBack('nfam',famName(nfam))}<span class="pill">${l.length} إشعار</span><button class="b s r" data-f="${esc(nfam)}" onclick="clearNots(this.dataset.f)">🗑️ مسح إشعارات الأسرة</button></div>${l.map(o=>`<div class="kid"><label>${esc(o.x.t)}</label><button class="b s r" onclick="delN(${o.i})">حذف</button></div>`).join('')||'لا توجد إشعارات'}</div>`}
 document.addEventListener('click',e=>{const t=e.target;if(t.tagName=='IMG'&&(t.classList.contains('ph')||t.classList.contains('big'))&&t.getAttribute('src')){$('lbi').src=t.src;$('lb').classList.add('on')}});
 applyLogo();$('main').innerHTML='<div class="card">سجّل الدخول للمتابعة...</div>';
 </script>
