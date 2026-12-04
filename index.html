@@ -226,10 +226,9 @@ function vKids(){return`<div class="card"><div class="row"><b>إضافة ولد:
 <div class="row"><b>⬇️ تحميل بيانات الأولاد:</b><select id="kdf" onchange="kdl=this.value">${famOpts(kdl)}</select><button class="b g" onclick="downKids()">تحميل Excel</button></div></div>
 ${kfam?`<div class="card">${famBack('kfam',famName(kfam))}<span class="pill" id="kc"></span><button class="b s g" data-f="${esc(kfam)}" onclick="downKids(this.dataset.f)">⬇️ تحميل أولاد الأسرة</button></div><div class="row">${srch()}</div><div id="lst">${kidRows()}</div></div>`:famBoxes('kids')}`}
 function kidRows(){const l=db.kids.filter(k=>k.name.includes(q.trim())&&(!kfam||inFam(k,kfam)));setTimeout(()=>{if($('kc'))$('kc').textContent='العدد: '+l.length},0);return`<table class="kt"><tr><th>مسلسل</th><th>صورة</th><th>الاسم</th><th>تليفون</th><th>QR</th><th></th></tr>${l.map((k,i)=>`<tr><td>${i+1}</td><td><img class="ph" src="${k.photo||''}"></td><td>${esc(k.name)}</td><td>${phoneLines(k)}</td><td>${k.qr?'✅':'—'}</td><td><button class="b s" onclick="openKid('${k.id}')">فتح الحساب</button></td></tr>`).join('')}</table>`}
-function downKids(f){if(f===undefined)f=$('kdf').value;const l=db.kids.filter(k=>!f||inFam(k,f));if(!l.length)return say('لا يوجد أولاد للتحميل');
- const rows=[['مسلسل','اسم الولد','رقم الولد','اسم الأسرة','رقم الأب','رقم الأم']].concat(l.map((k,i)=>[i+1,k.name,String(k.phone||''),k.fam||'',String(k.phoneDad||''),String(k.phoneMom||'')]));
- const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:7},{wch:28},{wch:15},{wch:20},{wch:15},{wch:15}];ws['!views']=[{rightToLeft:true}];
- const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'كشوفات');XLSX.writeFile(wb,('كشوفات_'+(f?famName(f):'كل_الأسر')).replace(/\s+/g,'_')+'.xlsx');toast('تم تحميل '+l.length+' ولد')}
+async function downKids(f){if(f===undefined)f=$('kdf').value;const l=db.kids.filter(k=>!f||inFam(k,f));if(!l.length)return say('لا يوجد أولاد للتحميل');
+ await exportXlsx({file:fname('كشوفات_'+(f?famName(f):'كل_الأسر')),sheet:'كشوفات',cols:[{h:'مسلسل',w:8},{h:'اسم الولد',w:28,al:'right'},{h:'رقم الولد',w:16},{h:'اسم الأسرة',w:22},{h:'رقم الأب',w:16},{h:'رقم الأم',w:16}],text:[2,4,5],freeze:2,
+  rows:l.map((k,i)=>[i+1,{v:k.name,al:'right',b:true},String(k.phone||''),k.fam||'',String(k.phoneDad||''),String(k.phoneMom||'')])})}
 function addKid(){const n=$('nn').value.trim();if(!n)return;db.kids.push({id:uid(),name:n,phone:$('np').value,phoneDad:$('npd').value,phoneMom:$('npm').value,fam:$('nf').value,photo:'',qr:'',ord:Date.now()});save();render()}
 function tpl(){const w=XLSX.utils.aoa_to_sheet([['مسلسل','اسم الولد','رقم الولد','اسم الاسرة','رقم الأب','رقم الأم'],[1,'مثال',' ',db.fam[0]||'','','']]);w['!dataValidation']=[];const b=XLSX.utils.book_new();XLSX.utils.book_append_sheet(b,w,'كشوفات');XLSX.writeFile(b,'قالب_كشوفات_الأولاد.xlsx')}
 function upXls(e){const r=new FileReader();r.onload=()=>{const w=XLSX.read(r.result,{type:'array'}),rows=XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]],{header:1}).slice(1);let n=0;rows.forEach(x=>{if(!x[1])return;const f=String(x[3]||'').trim();if(f&&!db.fam.includes(f))db.fam.push(f);db.kids.push({id:uid(),name:String(x[1]).trim(),phone:String(x[2]||'').trim(),phoneDad:String(x[4]||'').trim(),phoneMom:String(x[5]||'').trim(),fam:f||db.fam[0],photo:'',qr:'',ord:Date.now()+n});n++});save();render();toast('تمت إضافة '+n+' ولد')};r.readAsArrayBuffer(e.files[0])}
@@ -282,8 +281,47 @@ function kidNote(id){const k=kid(id);dlg(`<h3>ملاحظة ${esc(k.name)} – ${
 function saveKN(id){const v=$('kn').value.trim();(db.kn[adate]=db.kn[adate]||{});if(v)db.kn[adate][id]=v;else delete db.kn[adate][id];save();$('m3').classList.remove('on');renderList()}
 function mark(id,v){(db.att[adate]=db.att[adate]||{})[id]=v?1:0;save();renderList();$('nav').children[4]&&render()}
 function xls(html,name){const b=new Blob(['\ufeff<html dir="rtl"><meta charset="utf-8"><body>'+html+'</body></html>'],{type:'application/vnd.ms-excel'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name+'.xls';a.click()}
-function attRep(){const f=$('rf').value,t=$('rt').value,fm=$('rfam').value,d=dates().filter(x=>(!f||x>=f)&&(!t||x<=t));if(!d.length)return say('لا توجد أيام حضور في الفترة');
-const ks=db.kids.filter(k=>!fm||k.fam==fm);xls(`<table border=1><tr><th>مسلسل</th><th>اسم الولد</th><th>الأسرة</th>${d.map(x=>`<th>${x}</th>`).join('')}</tr>${ks.map((k,i)=>`<tr><td>${i+1}</td><td>${esc(k.name)}</td><td>${esc(k.fam)}</td>${d.map(x=>(()=>{const n=(db.kn[x]||{})[k.id],t=n?' ('+esc(n)+')':'';return db.att[x][k.id]?'<td bgcolor="#43a047">Y'+t+'</td>':'<td bgcolor="#e53935">N'+t+'</td>'})()).join('')}</tr>`).join('')}</table>`,'تقرير_الحضور')}
+// ---- تصدير Excel منسق (يمين لشمال + ألوان + حدود)
+const dayName=d=>new Date(d+'T00:00:00').toLocaleDateString('ar-EG',{weekday:'long'});
+function loadScript(src){return new Promise((res,rej)=>{const e=document.createElement('script');e.src=src;e.onload=res;e.onerror=()=>rej(new Error('load'));document.head.appendChild(e)})}
+async function getExcelJS(){if(window.ExcelJS)return window.ExcelJS;await loadScript('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js');if(!window.ExcelJS)throw new Error('no');return window.ExcelJS}
+function dlBlob(b,name){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+const cellOf=x=>x&&typeof x=='object'&&'v' in x?x:{v:x};
+const estLines=(v,w)=>String(v??'').split('\n').reduce((a,l)=>a+Math.max(1,Math.ceil(l.length/Math.max(4,w*1.05))),0);
+async function exportXlsx(sp){toast('جاري تجهيز الملف...');
+ try{const E=await getExcelJS(),wb=new E.Workbook();wb.creator='خدمة 5 و 6';const n=sp.cols.length,hr=sp.title?3:1;
+  const ws=wb.addWorksheet(sp.sheet,{views:[{rightToLeft:true,showGridLines:false,state:'frozen',xSplit:sp.freeze||0,ySplit:hr}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9},properties:{tabColor:{argb:'FF1796AB'}}});
+  const bd=c=>({style:'thin',color:{argb:'FF'+c}}),box=c=>({top:bd(c),left:bd(c),bottom:bd(c),right:bd(c)}),fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+c}});
+  sp.cols.forEach((c,i)=>{ws.getColumn(i+1).width=c.w||14});
+  if(sp.title)[[1,sp.title,'0B6275','FFFFFF',17,34],[2,sp.sub||'','E1F4F7','0B6275',12,26]].forEach(([r,t,bg,fg,sz,h])=>{ws.mergeCells(r,1,r,n);const c=ws.getCell(r,1);c.value=t;c.font={name:'Arial',size:sz,bold:true,color:{argb:'FF'+fg}};c.fill=fill(bg);c.alignment={horizontal:'center',vertical:'middle',wrapText:true};ws.getRow(r).height=h});
+  const hrw=ws.getRow(hr);hrw.height=sp.hh||34;
+  sp.cols.forEach((c,i)=>{const x=hrw.getCell(i+1);x.value=c.h;x.font={name:'Arial',size:12,bold:true,color:{argb:'FFFFFFFF'}};x.fill=fill(c.hbg||'1796AB');x.alignment={horizontal:'center',vertical:'middle',wrapText:true};x.border=box('0B6275')});
+  const put=(r,row,zebra,foot)=>{const rw=ws.getRow(r);let ml=1;row.forEach((raw,j)=>{const o=cellOf(raw),x=rw.getCell(j+1);x.value=o.v;ml=Math.max(ml,estLines(o.v,sp.cols[j].w||14));
+   x.font={name:'Arial',size:11,bold:!!(o.b||foot),color:{argb:'FF'+(o.fg||'1B2A41')}};x.fill=fill(o.bg||(foot?'FFE3A3':zebra?'F3FBFC':'FFFFFF'));
+   x.alignment={horizontal:o.al||sp.cols[j].al||'center',vertical:'middle',wrapText:true};x.border=box('9FC3CB');if(sp.text&&sp.text.includes(j))x.numFmt='@'});rw.height=Math.max(sp.rh||22,ml*16)};
+  sp.rows.forEach((row,i)=>put(hr+1+i,row,i%2==1,false));
+  if(sp.foot)put(hr+1+sp.rows.length,sp.foot,false,true);
+  const buf=await wb.xlsx.writeBuffer();dlBlob(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),sp.file+'.xlsx');toast('تم تجهيز الملف ✅');
+ }catch(e){console.error(e);xlsFallback(sp)}}
+function xlsFallback(sp){const n=sp.cols.length,td=(x,j,zebra,foot)=>{const o=cellOf(x),bg=o.bg||(foot?'FFE3A3':zebra?'F3FBFC':'FFFFFF');
+  return`<td style="border:1px solid #9fc3cb;background:#${bg};color:#${o.fg||'1B2A41'};${(o.b||foot)?'font-weight:bold;':''}text-align:${o.al||sp.cols[j].al||'center'};vertical-align:middle;${sp.text&&sp.text.includes(j)?"mso-number-format:'\\@';":''}">${esc(o.v).replace(/\n/g,'<br>')}</td>`};
+ let h='<table dir="rtl" border="1" style="border-collapse:collapse;font-family:Arial;font-size:13px">';
+ if(sp.title)h+=`<tr><td colspan="${n}" style="background:#0b6275;color:#fff;font-size:18px;font-weight:bold;text-align:center;height:34px">${esc(sp.title)}</td></tr><tr><td colspan="${n}" style="background:#e1f4f7;color:#0b6275;font-weight:bold;text-align:center;height:26px">${esc(sp.sub||'')}</td></tr>`;
+ h+='<tr>'+sp.cols.map(c=>`<th style="background:#${c.hbg||'1796AB'};color:#fff;border:1px solid #0b6275;width:${(c.w||14)*7}px">${esc(c.h).replace(/\n/g,'<br>')}</th>`).join('')+'</tr>';
+ sp.rows.forEach((r,i)=>{h+='<tr>'+r.map((x,j)=>td(x,j,i%2==1,false)).join('')+'</tr>'});
+ if(sp.foot)h+='<tr>'+sp.foot.map((x,j)=>td(x,j,false,true)).join('')+'</tr>';
+ h+='</table>';
+ const doc=`<html dir="rtl" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>${esc(sp.sheet)}</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head><body>${h}</body></html>`;
+ dlBlob(new Blob(['\ufeff'+doc],{type:'application/vnd.ms-excel'}),sp.file+'.xls');toast('تم تجهيز الملف (نسخة احتياطية .xls)')}
+const fname=t=>String(t).replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,'_');
+async function attRep(){const f=$('rf').value,t=$('rt').value,fm=$('rfam').value,d=dates().filter(x=>(!f||x>=f)&&(!t||x<=t));if(!d.length)return say('لا توجد أيام حضور في الفترة');
+ const ks=db.kids.filter(k=>!fm||k.fam==fm);if(!ks.length)return say('لا يوجد أولاد في الأسرة دي');
+ const P=(x,k)=>!!(db.att[x]&&db.att[x][k.id]);
+ const pc=c=>{const p=Math.round(c/d.length*100);return{v:p+'%',bg:p<50?'FFCDD2':p<75?'FFF3C4':'C8E6C9',fg:p<50?'B71C1C':p<75?'8A6D00':'14602F',b:true}};
+ const cols=[{h:'م',w:6},{h:'اسم الولد',w:28,al:'right'},{h:'الأسرة',w:18},...d.map(x=>({h:x+'\n'+dayName(x),w:13,hbg:new Date(x+'T00:00:00').getDay()==5?'F39200':null})),{h:'عدد الحضور',w:12,hbg:'0B6275'},{h:'النسبة',w:10,hbg:'0B6275'}];
+ const rows=ks.map((k,i)=>{let c=0;const cells=d.map(x=>{const p=P(x,k),nt=(db.kn[x]||{})[k.id];if(p)c++;return{v:(p?'حاضر':'غائب')+(nt?'\n'+nt:''),bg:p?'C8E6C9':'FFCDD2',fg:p?'14602F':'B71C1C',b:true}});return[i+1,{v:k.name,al:'right',b:true},k.fam,...cells,{v:c,b:true},pc(c)]});
+ const foot=['','إجمالي الحاضرين','',...d.map(x=>ks.filter(k=>P(x,k)).length),'',''];
+ await exportXlsx({file:fname('تقرير_الحضور_'+(fm||'كل_الأسر')),sheet:'تقرير الحضور',title:'تقرير حضور خدمة 5 و 6 أولاد – كنيسة مارمينا بشبرا',sub:`الأسرة: ${fm||'كل الأسر'}   |   الفترة: ${d[0]} إلى ${d[d.length-1]}   |   عدد الأولاد: ${ks.length}   |   عدد الأيام: ${d.length}`,cols,rows,foot,freeze:3,hh:44})}
 // ---- سكان QR
 let stream=null,scanning=false,last={t:'',at:0};
 async function startScan(){$('m2').classList.add('on');$('sd').textContent='التاريخ: '+adate;$('ss').textContent='جاري فتح الكاميرا...';
@@ -305,7 +343,9 @@ function addVis(){if(!$('vk').value)return;db.vis.push({id:uid(),kid:$('vk').val
 function visRows(){const l=db.vis.filter(v=>{const k=kid(v.kid);return k&&k.name.includes(q.trim())&&(!vfam||inFam(k,vfam))}).sort((a,b)=>b.date.localeCompare(a.date));return`<table><tr><th>الاسم</th><th>التاريخ</th><th>النوع</th><th>ملاحظات</th><th></th></tr>${l.map(v=>`<tr><td>${esc(kid(v.kid)?.name)}</td><td>${v.date}</td><td>${v.type}</td><td>${esc(v.note)}${v.notify?' 🔔':''}</td><td><button class="b s" onclick="editVis('${v.id}')">تعديل</button> <button class="b s r" onclick="db.vis=db.vis.filter(x=>x.id!='${v.id}');save();render()">حذف</button></td></tr>`).join('')}</table>`}
 function editVis(id){const v=db.vis.find(x=>x.id==id);$('mb').innerHTML=`<h3>${esc(kid(v.kid)?.name)}</h3><div class="row"><input type="date" id="ed" value="${v.date}"><select id="et">${['تليفون','زيارة','شات','خدمة فردية'].map(t=>`<option ${t==v.type?'selected':''}>${t}</option>`).join('')}</select></div><textarea id="enn" rows="3" style="width:100%">${esc(v.note)}</textarea><label><input type="checkbox" id="ec" ${v.notify?'checked':''}> إظهار في الإشعارات</label>
 <div class="row"><button class="b g" onclick="Object.assign(db.vis.find(x=>x.id=='${id}'),{date:ed.value,type:et.value,note:enn.value,notify:ec.checked});save();$('m1').classList.remove('on');render()">حفظ</button><button class="b" onclick="$('m1').classList.remove('on')">إلغاء</button></div>`;$('m1').classList.add('on')}
-function visRep(){const f=$('vf').value,t=$('vto').value,k=kid($('rk').value);if(!k)return;const l=db.vis.filter(v=>v.kid==k.id&&(!f||v.date>=f)&&(!t||v.date<=t)).sort((a,b)=>a.date.localeCompare(b.date));xls(`<h3>${esc(k.name)} - ${esc(k.fam)}</h3><table border=1><tr><th>التاريخ</th><th>النوع</th><th>ملاحظات</th></tr>${l.map(v=>`<tr><td>${v.date}</td><td>${v.type}</td><td>${esc(v.note)}</td></tr>`).join('')}</table>`,'افتقاد_'+k.name)}
+async function visRep(){const f=$('vf').value,t=$('vto').value,k=kid($('rk').value);if(!k)return;const l=db.vis.filter(v=>v.kid==k.id&&(!f||v.date>=f)&&(!t||v.date<=t)).sort((a,b)=>a.date.localeCompare(b.date));if(!l.length)return say('لا يوجد افتقاد في الفترة دي');
+ const TC={'تليفون':['E3F2FD','0D47A1'],'زيارة':['E8F5E9','1B5E20'],'شات':['FFF3E0','E65100'],'خدمة فردية':['F3E5F5','4A148C']};
+ await exportXlsx({file:fname('افتقاد_'+k.name),sheet:'تقرير الافتقاد',title:'تقرير افتقاد – '+k.name,sub:`الأسرة: ${k.fam}   |   عدد الافتقادات: ${l.length}`,cols:[{h:'م',w:6},{h:'التاريخ',w:14},{h:'اليوم',w:12},{h:'النوع',w:14},{h:'الملاحظات',w:55,al:'right'}],rows:l.map((v,i)=>{const c=TC[v.type]||['FFFFFF','1B2A41'];return[i+1,v.date,dayName(v.date),{v:v.type,bg:c[0],fg:c[1],b:true},{v:v.note||'',al:'right'}]})})}
 // ---- بنك العلامات (PIN)
 const BANK='https://ebrooo.github.io/Marmina-bank/',curPin=()=>db.pin||'123321';
 const pinIn=(id,ph)=>`<input id="${id}" type="password" inputmode="numeric" maxlength="8" placeholder="${ph}" style="width:100%;margin:5px 0;text-align:center;font-size:20px;letter-spacing:5px">`;
